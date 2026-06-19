@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Амарзаяагийн туслах — Цаг бүртгэл нэгтгэл</title>
+<!-- SheetJS: хэлтсийн файл унших (хурдан, format хэрэггүй) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- ExcelJS: template унших/бичих — format, border, merged cell бүгдийг хадгална -->
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#eef0f5;color:#222;font-size:14px}
+.header{background:linear-gradient(135deg,#1a1a6e,#2a2a9e);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:14px}
+.header-icon{font-size:28px}
+.header h1{font-size:17px;font-weight:700;letter-spacing:.3px}
+.header p{font-size:11px;color:#b0b8e8;margin-top:2px}
+.body{max-width:860px;margin:18px auto;padding:0 14px}
+.card{background:#fff;border:1px solid #d8dbe8;border-radius:7px;margin-bottom:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card-title{background:#f4f5fb;font-size:12px;font-weight:700;padding:7px 12px;border-bottom:1px solid #d8dbe8;color:#1a1a6e;text-transform:uppercase;letter-spacing:.4px}
+.card-body{padding:12px 14px}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}
+.col{display:flex;flex-direction:column;gap:3px}
+.grow{flex:1;min-width:0}
+label{font-size:12px;color:#555;font-weight:600}
+input[type=text],input[type=number]{font-size:13px;padding:6px 8px;border:1px solid #c8ccd8;border-radius:4px;background:#f9f9fc;width:100%;outline:none}
+input[type=text]:focus,input[type=number]:focus{border-color:#3a3abf;background:#fff}
+.file-drop{border:2px dashed #c0c4d8;border-radius:6px;padding:14px;text-align:center;cursor:pointer;transition:all .2s;color:#666;font-size:12px}
+.file-drop:hover,.file-drop.drag{border-color:#3a3abf;background:#f0f2ff;color:#1a1a6e}
+.file-drop input{display:none}
+.file-name{margin-top:6px;font-size:12px;color:#1a6e2e;font-weight:600}
+.file-list{list-style:none;margin-top:8px;display:flex;flex-direction:column;gap:3px}
+.file-list li{font-size:12px;padding:4px 10px;background:#f0f4ff;border-radius:4px;display:flex;justify-content:space-between;align-items:center}
+.file-list li .fname{color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:90%}
+.file-list li .fdel{cursor:pointer;color:#c00;font-size:14px;line-height:1;flex-shrink:0;padding:0 3px}
+.btn{border:none;padding:7px 14px;border-radius:5px;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s}
+.btn-gray{background:#e4e6ef;color:#333}.btn-gray:hover{background:#d0d3df}
+.btn-run{background:#1a6e2e;color:#fff;font-size:15px;padding:11px 28px;width:100%;margin-top:4px;border-radius:6px;letter-spacing:.3px}
+.btn-run:hover{background:#1d8035}
+.btn-run:disabled{background:#888;cursor:not-allowed}
+.radio-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.radio-label{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid #c8ccd8;border-radius:5px;background:#f9f9fc;transition:all .15s;user-select:none}
+.radio-label.active{background:#e8eaff;border-color:#3a3abf;color:#1a1a6e}
+.radio-label input{accent-color:#1a1a6e}
+.info-box{background:#f0f4ff;border-left:3px solid #3a3abf;padding:7px 10px;font-size:12px;color:#444;border-radius:0 4px 4px 0;margin-top:8px;line-height:1.5}
+#log{background:#0e1117;color:#7edc7e;font-family:'Consolas','Courier New',monospace;font-size:11.5px;padding:12px;min-height:200px;max-height:340px;white-space:pre-wrap;border-radius:5px;overflow-y:auto;word-break:break-all}
+.summary-bar{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+.stat{background:#fff;border:1px solid #d0d4e8;border-radius:5px;padding:7px 14px;font-size:12px;text-align:center;min-width:80px}
+.stat strong{display:block;font-size:20px;color:#1a1a6e;margin-bottom:2px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">📊</div>
+  <div>
+    <h1>Амарзаяагийн туслах — Цаг бүртгэл нэгтгэл</h1>
+    <p>Браузерт бүрэн ажиллана · Python шаардахгүй · Мэдээлэл компьютерээсээ гарахгүй</p>
+  </div>
+</div>
+
+<div class="body">
+
+  <div class="card">
+    <div class="card-title">① Template файл</div>
+    <div class="card-body">
+      <div class="file-drop" id="tmplDrop"
+           onclick="document.getElementById('tmplInput').click()"
+           ondragover="event.preventDefault();this.classList.add('drag')"
+           ondragleave="this.classList.remove('drag')"
+           ondrop="dropTemplate(event)">
+        <input type="file" id="tmplInput" accept=".xlsx,.xls" onchange="loadTemplate(this.files[0])">
+        <div>📁 Template Excel файл энд дарж сонгох эсвэл чирж оруулна уу</div>
+        <div class="file-name" id="tmplName"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">② Тайлангийн хугацаа</div>
+    <div class="card-body">
+      <div class="row" style="margin-bottom:10px">
+        <div class="col" style="width:75px">
+          <label>Сар</label>
+          <input type="number" id="month" value="5" min="1" max="12" style="width:75px">
+        </div>
+        <div class="col grow">
+          <label>Хугацааны текст (template-д бичигдэнэ)</label>
+          <input type="text" id="period" value="2026.05.01-2026.05.15">
+        </div>
+      </div>
+      <div class="row" style="align-items:flex-start;gap:18px">
+        <div class="col">
+          <label>Хагас сар</label>
+          <div class="radio-row" id="radioRow">
+            <label class="radio-label" id="rl1">
+              <input type="radio" name="half" value="1" checked onchange="updateRadio();updateInfo()"> 1-р хагас
+            </label>
+            <label class="radio-label" id="rl2">
+              <input type="radio" name="half" value="2" onchange="updateRadio();updateInfo()"> 2-р хагас
+            </label>
+            <label class="radio-label" id="rl0">
+              <input type="radio" name="half" value="0" onchange="updateRadio();updateInfo()"> Бүтэн сар
+            </label>
+          </div>
+        </div>
+        <div class="col">
+          <label>Суурь ажлын өдөр <span style="color:#999;font-weight:400">(энэ хагаст)</span></label>
+          <input type="number" id="baseDays" value="11" min="0" max="31" style="width:82px">
+        </div>
+      </div>
+      <div class="info-box" id="halfInfo"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">③ Хэлтсийн цаг бүртгэл файлууд</div>
+    <div class="card-body">
+      <div class="file-drop" id="deptDrop"
+           onclick="document.getElementById('deptInput').click()"
+           ondragover="event.preventDefault();this.classList.add('drag')"
+           ondragleave="this.classList.remove('drag')"
+           ondrop="dropDept(event)">
+        <input type="file" id="deptInput" accept=".xlsx,.xls" multiple onchange="addDeptFiles(this.files)">
+        <div>📂 Хэлтсийн Excel файлуудыг дарж нэмэх эсвэл чирж оруулна уу (олон файл нэгэн зэрэг)</div>
+      </div>
+      <ul class="file-list" id="deptList"></ul>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+        <button class="btn btn-gray" onclick="clearDept()">🗑 Бүгдийг устгах</button>
+        <span style="font-size:12px;color:#888" id="deptCount"></span>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn btn-run" id="runBtn" onclick="runMerge()">
+    ▶ Нэгтгэж Excel файл гаргах
+  </button>
+
+  <div class="summary-bar" id="summaryBar" style="display:none"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">Явц / Лог</div>
+    <div class="card-body" style="padding:10px">
+      <div id="log">Нэгтгэх товчийг дарна уу...</div>
+    </div>
+  </div>
+
+  <div style="text-align:center;font-size:11px;color:#aaa;margin:14px 0">
+    AeroMongolia HR · Мэдээлэл зөвхөн таны компьютерт боловсруулагдана
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+let tmplFile = null;
+const deptFiles = [];
+let logEl = null;
+
+// ═══════════════════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════════════════
+function escH(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+const COLORS = {err:'#ff6b6b', warn:'#ffd166', ok:'#06d6a0', info:'#74b3f9', head:'#c77dff'};
+function log(msg, type) {
+  if (!logEl) logEl = document.getElementById('log');
+  if (logEl.textContent === 'Нэгтгэх товчийг дарна уу...') logEl.innerHTML = '';
+  const span = document.createElement('span');
+  if (type) span.style.color = COLORS[type] || '';
+  span.textContent = msg;
+  logEl.appendChild(span);
+  logEl.appendChild(document.createTextNode('\n'));
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function clearLog() { logEl = document.getElementById('log'); logEl.innerHTML = ''; }
+
+function getHalf() { return +document.querySelector('input[name=half]:checked').value; }
+
+function updateRadio() {
+  const h = getHalf();
+  ['rl0','rl1','rl2'].forEach(id => document.getElementById(id).classList.remove('active'));
+  document.getElementById('rl'+h).classList.add('active');
+}
+
+function updateInfo() {
+  const half = getHalf();
+  const base = +document.getElementById('baseDays').value || 0;
+  const msgs = {
+    1:`✦ 1-р хагасын багана (f1) бичигдэнэ, f2 нь 0 тавигдана. Суурь: ${base} өдөр. Ажлын норм давсан ажилтны цаг өөрийнх нь утга хадгалагдана.`,
+    2:`✦ 2-р хагасын багана (f2) бичигдэнэ. Template дахь 1-р хагасын утгуудыг хадгалж бүтэн сарын нийлбэр (f1+f2) тооцно. Суурь: ${base} өдөр.`,
+    0:`✦ Бүтэн сарын мэдээлэл нэгтгэнэ (f1 ба f2 хоёулаа файлаас уншина).`
+  };
+  document.getElementById('halfInfo').textContent = msgs[half] || '';
+}
+
+// ═══════════════════════════════════════════════════════
+//  FILE HANDLING
+// ═══════════════════════════════════════════════════════
+function loadTemplate(file) {
+  if (!file) return;
+  tmplFile = file;
+  document.getElementById('tmplName').textContent = '✓ ' + file.name;
+  document.getElementById('tmplDrop').style.borderColor = '#1a6e2e';
+}
+function dropTemplate(ev) {
+  ev.preventDefault();
+  document.getElementById('tmplDrop').classList.remove('drag');
+  const f = ev.dataTransfer.files[0]; if (f) loadTemplate(f);
+}
+function addDeptFiles(files) {
+  for (const f of files) {
+    if (deptFiles.some(d => d.name === f.name)) continue;
+    deptFiles.push({file:f, name:f.name});
+  }
+  renderDeptList();
+  document.getElementById('deptInput').value = '';
+}
+function dropDept(ev) {
+  ev.preventDefault();
+  document.getElementById('deptDrop').classList.remove('drag');
+  addDeptFiles(ev.dataTransfer.files);
+}
+function removeDeptFile(idx) { deptFiles.splice(idx,1); renderDeptList(); }
+function clearDept() { deptFiles.length=0; renderDeptList(); }
+function renderDeptList() {
+  document.getElementById('deptList').innerHTML = deptFiles.map((d,i) =>
+    `<li><span class="fname">📄 ${escH(d.name)}</span><span class="fdel" onclick="removeDeptFile(${i})">✕</span></li>`
+  ).join('');
+  const c = document.getElementById('deptCount');
+  c.textContent = deptFiles.length ? `${deptFiles.length} файл бэлэн` : '';
+}
+function readFile(file) {
+  return new Promise((res,rej) => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.onerror = rej;
+    r.readAsArrayBuffer(file);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  NAME NORMALIZATION
+// ═══════════════════════════════════════════════════════
+function normName(name) {
+  if (!name) return '';
+  return String(name).trim()
+    .replace(/\s+/g,' ').replace(/\.\s+/g,'.').replace(/\s+\./g,'.')
+    .toLowerCase();
+}
+function reverseName(name) {
+  const p = name.split('.');
+  return (p.length===2 && p[0].length<=2) ? `${p[1]}.${p[0]}` : name;
+}
+function namesMatch(a, b) {
+  const na=normName(a), nb=normName(b);
+  if (na===nb) return true;
+  const na2=na.replace(/ /g,'.'), nb2=nb.replace(/ /g,'.');
+  if (na2===nb2||na===nb2||na2===nb) return true;
+  const nar=normName(reverseName(a)), nbr=normName(reverseName(b));
+  if (nar===nb||na===nbr||nar===nbr) return true;
+  const s = x=>x.replace(/[-\s]/g,'');
+  return s(na)===s(nb) || s(nar)===s(nb) || s(na)===s(nbr);
+}
+
+// ═══════════════════════════════════════════════════════
+//  SHEETJS HELPERS — хэлтсийн файл унших
+// ═══════════════════════════════════════════════════════
+const ea = (row,col) => XLSX.utils.encode_cell({r:row-1, c:col-1});
+
+function sGetV(ws, row, col) {
+  if (col<1) return null;
+  const cell = ws[ea(row,col)];
+  if (!cell) return null;
+  if (cell.t==='e') return null;
+  return (cell.v===undefined||cell.v===null) ? null : cell.v;
+}
+function sGetN(ws, row, col) {
+  const v = sGetV(ws,row,col);
+  if (v===null||v==='') return null;
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+
+// ═══════════════════════════════════════════════════════
+//  EXCELJS HELPERS — template унших/бичих
+// ═══════════════════════════════════════════════════════
+function exCellVal(cell) {
+  // ExcelJS cell.value: number/string/bool/Date/{formula,result}/{richText:[]}
+  let v = cell.value;
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'object') {
+    if ('result' in v) {
+      v = v.result; // formula cached result
+      if (v instanceof Error || v === null || v === undefined) return null;
+    } else if ('richText' in v) {
+      return v.richText.map(x => x.text || '').join('') || null;
+    } else if (v instanceof Date) {
+      return v;
+    } else {
+      return null;
+    }
+  }
+  if (typeof v === 'string' && !v.trim()) return null;
+  return v;
+}
+function exV(ws, r, c) { return exCellVal(ws.getRow(r).getCell(c)); }
+function exN(ws, r, c) {
+  const v = exV(ws,r,c);
+  if (v===null) return null;
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+function exSet(ws, r, c, val) {
+  if (val===null||val===undefined) return;
+  const cell = ws.getRow(r).getCell(c);
+  if (typeof val==='number') {
+    cell.value = (val===Math.floor(val)) ? Math.floor(val) : val;
+  } else {
+    cell.value = String(val);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  SHEET SELECTION (SheetJS)
+// ═══════════════════════════════════════════════════════
+function pickSheets(names, month) {
+  if (names.length===1) return names;
+  const m = String(month||5);
+  let r = names.filter(s=>s.trim().toLowerCase().includes(`${m} сар`));
+  if (r.length) return r;
+  r = names.filter(s=>s.includes(m.padStart(2,'0')));
+  if (r.length) return r;
+  r = names.filter(s=>s.includes(m));
+  return r.length ? r : names;
+}
+
+// ═══════════════════════════════════════════════════════
+//  HEADER & COLUMN DETECTION (SheetJS — dept files)
+// ═══════════════════════════════════════════════════════
+function findHeaderRow(ws, maxRow, maxCol) {
+  for (let r=1; r<=Math.min(maxRow,25); r++)
+    for (let c=1; c<=maxCol; c++) {
+      const v = sGetV(ws,r,c);
+      if (v && String(v).includes('Овог нэр')) return r;
+    }
+  for (let r=1; r<=Math.min(maxRow,25); r++)
+    for (let c=1; c<=maxCol; c++) {
+      const v = sGetV(ws,r,c);
+      if (v && String(v).includes('Ажиллавал зохих')) return r;
+    }
+  return -1;
+}
+
+function buildColMap(ws, hRow, maxCol) {
+  const cm = {
+    name:-1, pos:-1, req_d:-1, req_h:-1,
+    f1_d:-1, f1_dh:-1, f1_nh:-1,
+    f2_d:-1, f2_dh:-1, f2_nh:-1,
+    leave_d:-1, leave_h:-1, sick_d:-1, sick_h:-1,
+    free_d:-1, free_h:-1, absent_d:-1, absent_h:-1,
+    hol_d:-1, hol_h:-1, note:-1
+  };
+  const anchors = {};
+  for (let c=1; c<=maxCol; c++) {
+    const v = sGetV(ws,hRow,c); if (!v) continue;
+    const s = String(v);
+    if (s.includes('Овог нэр'))                                      cm.name = c;
+    else if (s.includes('Албан тушаал'))                              cm.pos = c;
+    else if (s.includes('Ажиллавал зохих'))                           anchors[c]='req';
+    else if (s.includes('Сарын эхэнд'))                               anchors[c]='first';
+    else if (s.includes('Сарын сүүлд')||s.includes('Сарын сүүлийн')) anchors[c]='second';
+    else if (s.includes('Ээлжийн амралт')||(s.includes('Ээлжийн')&&s.includes('амралт'))) anchors[c]='leave';
+    else if (s.includes('Өвчтэй'))                                    anchors[c]='sick';
+    else if (s.includes('Чөлөөтэй'))                                  anchors[c]='free';
+    else if (s.includes('Тасалсан')||s.includes('Хоцорсон'))          anchors[c]='absent';
+    else if (s.includes('Баярын'))                                    anchors[c]='holiday';
+    else if (s.includes('Тайлбар'))                                   cm.note = c;
+  }
+  const sorted = Object.keys(anchors).map(Number).sort((a,b)=>a-b);
+  function nearest(col) {
+    let g=null,d=999;
+    for (const a of sorted)
+      if (a<=col && col-a<d && col-a<=7) { d=col-a; g=anchors[a]; }
+    return g;
+  }
+  for (let c=1; c<=maxCol; c++) {
+    const v = sGetV(ws,hRow+1,c); if (!v) continue;
+    const s=String(v), g=nearest(c); if (!g) continue;
+    const isDays = s.includes('Хоног')||s.includes('Өдөр');
+    const isNigh = s.includes('Шөнийн цаг');
+    const isDayh = s.includes('Өдрийн цаг')||s.trim()==='Цаг';
+    const isExpl = s.includes('Өдрийн цаг');
+    if (g==='req') {
+      if (isDays&&cm.req_d<0) cm.req_d=c;
+      else if (isDayh&&(cm.req_h<0||isExpl)) cm.req_h=c;
+    } else if (g==='first') {
+      if (isDays&&cm.f1_d<0) cm.f1_d=c;
+      else if (isNigh&&cm.f1_nh<0) cm.f1_nh=c;
+      else if (isDayh&&(cm.f1_dh<0||isExpl)) cm.f1_dh=c;
+    } else if (g==='second') {
+      if (isDays&&cm.f2_d<0) cm.f2_d=c;
+      else if (isNigh&&cm.f2_nh<0) cm.f2_nh=c;
+      else if (isDayh&&(cm.f2_dh<0||isExpl)) cm.f2_dh=c;
+    } else if (g==='leave') {
+      if (isDays&&cm.leave_d<0) cm.leave_d=c; else if (cm.leave_h<0) cm.leave_h=c;
+    } else if (g==='sick') {
+      if (isDays&&cm.sick_d<0) cm.sick_d=c; else if (cm.sick_h<0) cm.sick_h=c;
+    } else if (g==='free') {
+      if (isDays&&cm.free_d<0) cm.free_d=c; else if (cm.free_h<0) cm.free_h=c;
+    } else if (g==='absent') {
+      if (isDays&&cm.absent_d<0) cm.absent_d=c; else if (cm.absent_h<0) cm.absent_h=c;
+    } else if (g==='holiday') {
+      if (isDays&&cm.hol_d<0) cm.hol_d=c; else if (cm.hol_h<0) cm.hol_h=c;
+    }
+  }
+  return cm;
+}
+
+// ═══════════════════════════════════════════════════════
+//  EXTRACT DEPT DATA (SheetJS)
+// ═══════════════════════════════════════════════════════
+function extractDeptData(buf, fname, month) {
+  const wb = XLSX.read(buf, {type:'array', cellFormula:false, cellNF:true});
+  const result = {};
+  for (const sname of pickSheets(wb.SheetNames, month)) {
+    const ws = wb.Sheets[sname];
+    if (!ws['!ref']) continue;
+    const rng = XLSX.utils.decode_range(ws['!ref']);
+    const maxRow=rng.e.r+1, maxCol=rng.e.c+1;
+    const hRow = findHeaderRow(ws, maxRow, maxCol);
+    if (hRow<0) continue;
+    const cm = buildColMap(ws, hRow, maxCol);
+    if (cm.name<0) continue;
+    let dStart = hRow+2;
+    { const tv=sGetV(ws,dStart,cm.name); if (tv!==null&&/^\s*\d+\s*$/.test(String(tv))) dStart++; }
+    for (let r=dStart; r<=maxRow; r++) {
+      const nv = sGetV(ws,r,cm.name);
+      if (nv===null) continue;
+      const ns = String(nv).trim();
+      if (!ns||ns.length<2) continue;
+      if (['Нийт','НИЙТ','Дүн','Овог','Ажиллавал'].some(kw=>ns.includes(kw))) continue;
+      if (/^\d+$/.test(ns)) continue;
+      if (!/[Ѐ-ӿa-zA-Z]/.test(ns)) continue;
+      const f1d=sGetN(ws,r,cm.f1_d), f1dh=sGetN(ws,r,cm.f1_dh);
+      const f2d=sGetN(ws,r,cm.f2_d), f2dh=sGetN(ws,r,cm.f2_dh);
+      if ([f1d,f1dh,f2d,f2dh].every(x=>!x)) continue;
+      const key = normName(ns);
+      if (key && !(key in result)) {
+        result[key] = {
+          name:ns, source:fname,
+          req_d:sGetN(ws,r,cm.req_d), req_h:sGetN(ws,r,cm.req_h),
+          f1_d:f1d, f1_dh:f1dh, f1_nh:sGetN(ws,r,cm.f1_nh),
+          f2_d:f2d, f2_dh:f2dh, f2_nh:sGetN(ws,r,cm.f2_nh),
+          leave_d:sGetN(ws,r,cm.leave_d), leave_h:sGetN(ws,r,cm.leave_h),
+          sick_d:sGetN(ws,r,cm.sick_d),   sick_h:sGetN(ws,r,cm.sick_h),
+          free_d:sGetN(ws,r,cm.free_d),   free_h:sGetN(ws,r,cm.free_h),
+          absent_d:sGetN(ws,r,cm.absent_d), absent_h:sGetN(ws,r,cm.absent_h),
+          hol_d:sGetN(ws,r,cm.hol_d),     hol_h:sGetN(ws,r,cm.hol_h),
+          pos:cm.pos>0?String(sGetV(ws,r,cm.pos)||'').trim():'',
+          note:cm.note>0?String(sGetV(ws,r,cm.note)||'').trim():''
+        };
+      }
+    }
+  }
+  return result;
+}
+
+// ═══════════════════════════════════════════════════════
+//  TEMPLATE COLUMN MAP (1-based)
+// ═══════════════════════════════════════════════════════
+const TC = {
+  name:2, pos:3, req_d:4, req_h:5,
+  f1_d:6, f1_dh:7, f1_nh:8,
+  f2_d:9, f2_dh:10, f2_nh:11,
+  // col12=total_d, 13=total_dh, 14=total_nh, 15=total_h
+  leave_d:16, leave_h:17,
+  sick_d:18,  sick_h:19,
+  free_d:20,  free_h:21,
+  absent_d:22, absent_h:23,
+  hol_d:24,   hol_h:25,
+  note:26
+};
+
+// ═══════════════════════════════════════════════════════
+//  WRITE EMPLOYEE ROW (ExcelJS — format хадгалагдана)
+// ═══════════════════════════════════════════════════════
+function writeEmpRow(ws, r, data, half, baseDays) {
+  let reqD=data.req_d, reqH=data.req_h;
+  if (baseDays>0) {
+    const isShift = reqH && reqH > baseDays*8*1.15;
+    if (!isShift) { reqD=baseDays; reqH=baseDays*8; }
+  }
+  exSet(ws,r,TC.req_d,reqD);
+  exSet(ws,r,TC.req_h,reqH);
+
+  for (const f of ['leave_d','leave_h','sick_d','sick_h','free_d','free_h',
+                    'absent_d','absent_h','hol_d','hol_h'])
+    exSet(ws,r,TC[f],data[f]);
+
+  let td=0,tdh=0,tnh=0;
+
+  if (half===0) {
+    for (const f of ['f1_d','f1_dh','f1_nh','f2_d','f2_dh','f2_nh'])
+      exSet(ws,r,TC[f],data[f]);
+    td =(data.f1_d||0)+(data.f2_d||0);
+    tdh=(data.f1_dh||0)+(data.f2_dh||0);
+    tnh=(data.f1_nh||0)+(data.f2_nh||0);
+
+  } else if (half===1) {
+    const d=data.f1_d||0, dh=data.f1_dh||0, nh=data.f1_nh||0;
+    exSet(ws,r,TC.f1_d,d);  exSet(ws,r,TC.f1_dh,dh); exSet(ws,r,TC.f1_nh,nh);
+    exSet(ws,r,TC.f2_d,0);  exSet(ws,r,TC.f2_dh,0);  exSet(ws,r,TC.f2_nh,0);
+    td=d; tdh=dh; tnh=nh;
+
+  } else {
+    // 2-р хагас: f2 утга эх файлд f1_* баганад байж болно (зөвхөн 2-р хагасын файл)
+    let d=data.f2_d, dh=data.f2_dh, nh=data.f2_nh;
+    if (!(d||dh)) { d=data.f1_d; dh=data.f1_dh; nh=data.f1_nh; }
+    d=d||0; dh=dh||0; nh=nh||0;
+    exSet(ws,r,TC.f2_d,d); exSet(ws,r,TC.f2_dh,dh); exSet(ws,r,TC.f2_nh,nh);
+    // 1-р хагасын утгыг template-ээс уншиж хадгалах
+    const xd  = exN(ws,r,TC.f1_d)||0;
+    const xdh = exN(ws,r,TC.f1_dh)||0;
+    const xnh = exN(ws,r,TC.f1_nh)||0;
+    td=xd+d; tdh=xdh+dh; tnh=xnh+nh;
+  }
+
+  if (td||tdh||tnh) {
+    exSet(ws,r,12,td); exSet(ws,r,13,tdh); exSet(ws,r,14,tnh); exSet(ws,r,15,tdh+tnh);
+  }
+  if (data.note) exSet(ws,r,TC.note,data.note);
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAIN MERGE
+// ═══════════════════════════════════════════════════════
+async function runMerge() {
+  clearLog();
+  document.getElementById('summaryBar').style.display='none';
+  const runBtn = document.getElementById('runBtn');
+  runBtn.disabled = true;
+
+  if (!tmplFile) { log('❌ Template файл сонгоогүй байна!','err'); runBtn.disabled=false; return; }
+  if (!deptFiles.length) { log('❌ Хэлтсийн файл нэмээгүй байна!','err'); runBtn.disabled=false; return; }
+
+  // Check ExcelJS loaded
+  if (typeof ExcelJS === 'undefined') {
+    log('❌ ExcelJS CDN ачаалагдаагүй байна. Интернэт холболтоо шалгана уу.','err');
+    runBtn.disabled=false; return;
+  }
+
+  const half     = getHalf();
+  const baseDays = +document.getElementById('baseDays').value || 0;
+  const month    = +document.getElementById('month').value || 5;
+  const period   = document.getElementById('period').value.trim();
+  const halfL    = {0:'Бүтэн сар', 1:'1-р хагас', 2:'2-р хагас'};
+
+  log(`════════════════════════════════════════`,'head');
+  log(` Нэгтгэл: ${halfL[half]}${baseDays?` · Суурь өдөр: ${baseDays}`:''}`, 'head');
+  log(`════════════════════════════════════════\n`,'head');
+
+  // ── Read dept files (SheetJS) ────────────────────────
+  const allData = {};
+  log('▸ Хэлтсийн файлуудыг уншиж байна (SheetJS)...','info');
+  for (const {file, name} of deptFiles) {
+    try {
+      const buf  = await readFile(file);
+      const data = extractDeptData(buf, name, month);
+      const cnt  = Object.keys(data).length;
+      log(`  ✓ ${name}  →  ${cnt} ажилтан`,'ok');
+      for (const [k,v] of Object.entries(data)) {
+        if (k in allData) log(`    ⚠ Давтагдсан нэр алгасав: ${v.name}`,'warn');
+        else allData[k] = v;
+      }
+    } catch(e) {
+      log(`  ✗ ${name}: ${e.message}`,'err');
+    }
+  }
+  log(`\nНийт ${Object.keys(allData).length} ажилтны мэдээлэл цуглуулагдлаа.\n`,'info');
+
+  // ── Load template with ExcelJS (format хадгалагдана) ─
+  log('▸ Template ExcelJS-ээр уншиж байна...','info');
+  let templateBuf;
+  try { templateBuf = await readFile(tmplFile); }
+  catch(e) { log(`❌ Template уншихад алдаа: ${e.message}`,'err'); runBtn.disabled=false; return; }
+
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(templateBuf);
+  } catch(e) {
+    log(`❌ Template ExcelJS-ээр нээхэд алдаа: ${e.message}`,'err');
+    runBtn.disabled=false; return;
+  }
+
+  const ws = wb.worksheets[0];
+  if (!ws) { log('❌ Template-д хуудас олдсонгүй','err'); runBtn.disabled=false; return; }
+  log(`  ✓ Template нээгдлээ: "${ws.name}" хуудас, ${ws.rowCount} мөр\n`,'ok');
+
+  // ── Update period text ───────────────────────────────
+  if (period) {
+    let found = false;
+    for (let r=1; r<=10 && !found; r++) {
+      ws.getRow(r).eachCell({includeEmpty:false}, (cell) => {
+        if (found) return;
+        const v = exCellVal(cell);
+        if (v && String(v).includes('Хамрах хугацаа')) {
+          cell.value = `Хамрах хугацаа: ${period}`;
+          found = true;
+        }
+      });
+    }
+  }
+
+  let matched=0, notFound=0;
+  const matchedKeys = new Set();
+  let lastEmpRow = 10;
+  const unmatchedList = [];
+  const maxRow = ws.rowCount;
+
+  // ── Match template employees ─────────────────────────
+  log('▸ Template-ийн ажилтнуудтай тааруулж байна...','info');
+  for (let r=10; r<=maxRow+5; r++) {
+    const tv = exV(ws, r, TC.name);
+    if (!tv || typeof tv !== 'string') continue;
+    const tname = tv.trim();
+    if (!tname || tname.length<2) continue;
+    if (['Нийт','НИЙТ','Дүн'].some(kw=>tname.includes(kw))) continue;
+    if (!/[Ѐ-ӿa-zA-Z]/.test(tname)) continue;
+
+    lastEmpRow = r;
+    const nk = normName(tname);
+    let data = allData[nk], foundKey = data ? nk : null;
+    if (!data) {
+      for (const [k,v] of Object.entries(allData)) {
+        if (namesMatch(tname,v.name)) { data=v; foundKey=k; break; }
+      }
+    }
+
+    if (data) {
+      writeEmpRow(ws,r,data,half,baseDays);
+      if (foundKey) matchedKeys.add(foundKey);
+      matchedKeys.add(normName(data.name));
+      matched++;
+      const sameName = normName(data.name)===nk;
+      log(`  ✓ Row ${r}: ${tname}${sameName?'':` ← ${data.name}`} [${data.source}]`,'ok');
+    } else {
+      notFound++;
+      unmatchedList.push(`Row ${r}: ${tname}`);
+      log(`  ⚠ Row ${r}: ${tname} — тохирох мэдээлэл олдсонгүй`,'warn');
+    }
+  }
+
+  // ── New hires ────────────────────────────────────────
+  const newHires = Object.values(allData).filter(v=>!matchedKeys.has(normName(v.name)));
+  if (newHires.length) {
+    log(`\n▸ Шинэ ажилтан нэмж байна (${newHires.length} хүн)...`,'info');
+    let ins = lastEmpRow+1;
+    // Сүүлийн ажилтны мөрийн style-г хуулж авах
+    const srcRow = ws.getRow(lastEmpRow);
+    for (const emp of newHires) {
+      const newRow = ws.getRow(ins);
+      // Style хуулах
+      srcRow.eachCell({includeEmpty:true}, (cell, colNum) => {
+        const newCell = newRow.getCell(colNum);
+        try { newCell.style = JSON.parse(JSON.stringify(cell.style)); } catch(e) {}
+      });
+      newRow.height = srcRow.height;
+      exSet(ws,ins,TC.name,emp.name);
+      if (emp.pos) exSet(ws,ins,TC.pos,emp.pos);
+      writeEmpRow(ws,ins,emp,half,baseDays);
+      log(`  + Row ${ins}: ${emp.name} (шинэ) [${emp.source}]`,'ok');
+      ins++; matched++;
+    }
+  }
+
+  // ── Summary ──────────────────────────────────────────
+  log(`\n════════════════════════════════════════`,'head');
+  log(` Дүн: ${matched} ажилтан нэгтгэгдлээ`,'head');
+  if (notFound) log(` Тохирохгүй template мөр: ${notFound}`,'warn');
+  if (newHires.length) log(` Шинэ ажилтан нэмэгдсэн: ${newHires.length}`,'head');
+  log(`════════════════════════════════════════\n`,'head');
+
+  // ── Save with ExcelJS ────────────────────────────────
+  try {
+    log('▸ Файл хадгалж байна (ExcelJS)...','info');
+    const periodClean = period.replace(/[:/\\*?[\]]/g,'-');
+    const hSuffix = half ? ` ${halfL[half]}` : '';
+    const outName = `Цаг бүртгэл нэгтгэл ${periodClean}${hSuffix}.xlsx`;
+
+    // ExcelJS shared formula + corruption workaround:
+    // Зөвхөн data worksheet-үүдийг боловсруулна (chart sheet алгасана)
+    // Dimensions-аар бүх нүдийг шалгана (eachRow нь зарим нүдийг алгасдаг)
+    wb.worksheets.forEach(sheet => {
+      try {
+        const dim = sheet.dimensions;
+        if (!dim) return;
+        for (let r = dim.top; r <= dim.bottom; r++) {
+          for (let c = dim.left; c <= dim.right; c++) {
+            try {
+              const cell = sheet.getRow(r).getCell(c);
+              const v = cell.value;
+              if (v !== null && v !== undefined
+                  && typeof v === 'object'
+                  && !(v instanceof Date)
+                  && !Array.isArray(v)
+                  && ('formula' in v || 'sharedFormula' in v)) {
+                let res = v.result;
+                if (res instanceof Error || res === undefined) res = null;
+                if (res !== null && typeof res === 'object' && !(res instanceof Date)) res = null;
+                cell.value = res;
+              }
+            } catch(ce) { /* проблемтой нүдийг алгасана */ }
+          }
+        }
+      } catch(se) { /* chart sheet болон бусад алгасана */ }
+    });
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href=url; a.download=outName; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+
+    log(`✅  "${outName}" амжилттай татагдлаа!`,'ok');
+
+    const bar = document.getElementById('summaryBar');
+    bar.style.display='flex';
+    bar.innerHTML = `
+      <div class="stat"><strong>${matched}</strong>Нэгтгэгдсэн</div>
+      <div class="stat"><strong style="color:#c00">${notFound}</strong>Тохирохгүй</div>
+      <div class="stat"><strong style="color:#1a6e2e">${newHires.length}</strong>Шинэ ажилтан</div>
+      <div class="stat"><strong>${deptFiles.length}</strong>Хэлтсийн файл</div>
+    `;
+  } catch(e) {
+    log(`❌ Файл хадгалахад алдаа: ${e.message}`,'err');
+    console.error(e);
+  }
+
+  runBtn.disabled=false;
+}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+updateRadio();
+updateInfo();
+</script>
+</body>
+</html>
